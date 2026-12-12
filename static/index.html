@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eitaa DM dashboard</title>
+<style>
+:root{
+  --bg:#eef1f4; --surface:#fff; --ink:#17212b; --muted:#5d6b79; --line:#d5dce3;
+  --accent:#0f6b63; --accent-ink:#fff; --danger:#b3261e; --warn:#8a5a00; --ok:#1b7a3d; --row:#f5f8fa;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#12171c; --surface:#1a2128; --ink:#e6ebf0; --muted:#93a1ae; --line:#2b353f;
+    --accent:#3fb8a8; --accent-ink:#06201c; --danger:#ff8a80; --warn:#f0b955; --ok:#6fd58f; --row:#1f2830; color-scheme: dark;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,"Segoe UI",Tahoma,"Vazirmatn",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;font-weight:650}
+.who{color:var(--muted);display:flex;align-items:center;gap:10px}
+main{max-width:1240px;margin:0 auto;padding:18px 20px 60px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+@media (max-width:980px){main{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:18px}
+.panel h2{font-size:15px;margin:0 0 12px;font-weight:650}
+.side{position:sticky;top:12px}
+@media (max-width:980px){.side{position:static}}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.danger{color:var(--danger)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=number],input[type=password],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:6px 9px;width:100%}
+textarea{min-height:130px;resize:vertical}
+label{display:flex;align-items:center;gap:6px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row.tight{gap:6px}
+.muted{color:var(--muted)}
+.err{color:var(--danger)}
+.grow{flex:1 1 160px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:600;color:var(--muted);font-size:13px;white-space:nowrap}
+tbody tr:hover{background:var(--row)}
+td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tablewrap{overflow-x:auto}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}
+.bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;border:1px solid var(--line);font-size:12px}
+.badge.running{color:var(--ok);border-color:var(--ok)}
+.badge.paused,.badge.stopped{color:var(--warn);border-color:var(--warn)}
+.badge.done{color:var(--accent);border-color:var(--accent)}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;margin-bottom:8px}
+.opt input[type=number]{width:90px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:8px 0}
+.stats b{display:block;font-size:18px}
+.hidden{display:none!important}
+.pager{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
+.note{background:var(--row);border:1px solid var(--line);border-radius:5px;padding:8px 10px;margin:8px 0}
+ul.fails{margin:8px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto;font-size:13px}
+ul.fails li{padding:3px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Eitaa DM dashboard</h1>
+  <div class="who"><span id="who">Checking...</span><button id="logoutBtn" class="hidden">Log out</button></div>
+</header>
+
+<main>
+<div>
+  <section class="panel hidden" id="loginPanel">
+    <h2>Log in to Eitaa</h2>
+    <div id="stepPhone" class="row">
+      <input type="text" id="phone" class="grow" placeholder="Phone number, e.g. 09121234567" inputmode="tel" dir="ltr">
+      <button class="primary" id="sendCode">Send code</button>
+    </div>
+    <div id="stepCode" class="row hidden">
+      <input type="text" id="code" class="grow" placeholder="Code from Eitaa" inputmode="numeric" dir="ltr">
+      <button class="primary" id="submitCode">Log in</button>
+    </div>
+    <div id="stepPassword" class="row hidden">
+      <input type="password" id="pw" class="grow" placeholder="Two-step verification password">
+      <button class="primary" id="submitPw">Log in</button>
+    </div>
+    <p class="muted" id="loginHint">Eitaa sends the code inside the Eitaa app on your other device.</p>
+    <p class="err" id="loginErr"></p>
+  </section>
+
+  <section class="panel" id="contactsPanel">
+    <h2>Private chats</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button class="primary" id="scanBtn">Scan chats</button>
+      <button id="resumeBtn" class="hidden">Resume scan</button>
+      <button id="stopScanBtn" class="hidden">Stop</button>
+      <span class="muted" id="scanInfo">Not scanned yet.</span>
+    </div>
+    <div class="bar hidden" id="scanBar"><i></i></div>
+    <div class="row" style="margin:12px 0">
+      <input type="text" id="q" class="grow" placeholder="Search name, username or phone">
+      <label><input type="checkbox" id="onlyPhone"> Has phone</label>
+      <label><input type="checkbox" id="skipMessaged"> Not messaged yet</label>
+      <select id="sort" style="width:auto">
+        <option value="last_date">Latest chat first</option>
+        <option value="name">Name</option>
+        <option value="unread">Unread</option>
+      </select>
+      <button id="orderBtn" title="Reverse order">Newest first</button>
+      <a id="exportLink" href="#"><button type="button">Export CSV</button></a>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th><input type="checkbox" id="pageAll" aria-label="Tick every row on this page"></th>
+          <th>Name</th><th>Username</th><th>Phone</th><th>Last message</th><th>Unread</th><th>Sent</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span class="muted" id="countInfo"></span>
+      <span class="row tight"><button id="prev">Previous</button><span id="pageInfo" class="muted"></span><button id="next">Next</button></span>
+    </div>
+  </section>
+</div>
+
+<aside class="side">
+  <section class="panel" id="sendPanel">
+    <h2>New message</h2>
+    <div class="opt"><input type="radio" name="mode" id="mIds" value="ids"><label for="mIds">Ticked rows (<span id="tickCount">0</span>)</label></div>
+    <div class="opt"><input type="radio" name="mode" id="mFirst" value="first"><label for="mFirst">First <input type="number" id="nFirst" min="1" value="100"> of the list</label></div>
+    <div class="opt"><input type="radio" name="mode" id="mRandom" value="random"><label for="mRandom">Random <input type="number" id="nRandom" min="1" value="100"> of the list</label></div>
+    <div class="opt"><input type="radio" name="mode" id="mAll" value="all" checked><label for="mAll">Everyone in the list (<span id="allCount">0</span>)</label></div>
+    <p class="muted" style="margin:0 0 10px">"The list" means the search and filters on the left.</p>
+    <textarea id="text" placeholder="Message text. Use {name} for the person's first name." dir="auto"></textarea>
+    <div class="muted" id="textInfo" style="text-align:end">0 / 4096</div>
+    <div class="row" style="margin:8px 0">
+      <label>Wait <input type="number" id="dMin" value="6" min="1" style="width:70px"> to <input type="number" id="dMax" value="14" min="1" style="width:70px"> seconds between messages</label>
+    </div>
+    <p class="muted" id="eta"></p>
+    <button class="primary" id="startBtn" style="width:100%">Send</button>
+    <p class="err" id="sendErr"></p>
+  </section>
+
+  <section class="panel hidden" id="campPanel">
+    <h2>Sending progress</h2>
+    <div id="campBody"></div>
+  </section>
+
+  <section class="panel hidden" id="histPanel">
+    <h2>Past campaigns</h2>
+    <div id="histBody"></div>
+  </section>
+</aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path, opts = {}) {
+  const r = await fetch(path, {method: opts.method || 'GET', headers: {'Content-Type': 'application/json'},
+    body: opts.body ? JSON.stringify(opts.body) : undefined});
+  let data = null; try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((data && data.detail) || r.statusText);
+  return data;
+}
+const S = {loggedIn: false, page: 1, size: 50, order: 'desc', total: 0, ticked: new Set(), rows: [], scanning: false, hasActive: false, openFails: null};
+
+const fmtDate = ts => ts ? new Date(ts * 1000).toLocaleString([], {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+const fmtDur = sec => { sec = Math.round(sec); if (sec < 90) return sec + ' seconds'; const m = sec / 60; if (m < 90) return Math.round(m) + ' minutes'; const h = m / 60; if (h < 48) return h.toFixed(1) + ' hours'; return (h / 24).toFixed(1) + ' days'; };
+
+function filterParams(extra = {}) {
+  const p = new URLSearchParams({q: $('q').value, only_phone: $('onlyPhone').checked, skip_messaged: $('skipMessaged').checked,
+    sort: $('sort').value, order: S.order, ...extra});
+  return p;
+}
+
+/* ---------- login ---------- */
+function showLoginStep(step) {
+  $('stepPhone').classList.toggle('hidden', step !== 'idle');
+  $('stepCode').classList.toggle('hidden', step !== 'code');
+  $('stepPassword').classList.toggle('hidden', step !== 'password');
+}
+async function loginCall(path, body) {
+  $('loginErr').textContent = '';
+  try { return await api(path, {method: 'POST', body}); }
+  catch (e) { $('loginErr').textContent = e.message; throw e; }
+}
+$('sendCode').onclick = async () => { await loginCall('/api/login/phone', {phone: $('phone').value}); refreshStatus(); };
+$('submitCode').onclick = async () => { const r = await loginCall('/api/login/code', {code: $('code').value}); $('code').value = ''; refreshStatus(); };
+$('submitPw').onclick = async () => { await loginCall('/api/login/password', {password: $('pw').value}); $('pw').value = ''; refreshStatus(); };
+$('logoutBtn').onclick = async () => {
+  if (!confirm('Log out of Eitaa on this server? Your scanned list and campaign history stay.')) return;
+  try { await api('/api/logout', {method: 'POST'}); } catch (e) { alert(e.message); }
+  refreshStatus();
+};
+
+/* ---------- status / scan ---------- */
+async function refreshStatus() {
+  let st;
+  try { st = await api('/api/status'); } catch (e) { $('who').textContent = 'Cannot reach the server'; return; }
+  S.loggedIn = st.logged_in;
+  $('loginPanel').classList.toggle('hidden', st.logged_in);
+  $('logoutBtn').classList.toggle('hidden', !st.logged_in);
+  showLoginStep(st.login.step);
+  if (!st.logged_in && st.login.error && !$('loginErr').textContent) $('loginErr').textContent = st.login.error;
+  $('who').textContent = st.logged_in && st.me ? [st.me.name, st.me.phone].filter(Boolean).join('  ') : 'Not logged in';
+  const sc = st.scan;
+  S.scanning = sc.state === 'running';
+  $('scanBtn').classList.toggle('hidden', S.scanning);
+  $('scanBtn').textContent = st.contacts ? 'Rescan chats' : 'Scan chats';
+  $('scanBtn').disabled = !st.logged_in;
+  $('resumeBtn').classList.toggle('hidden', !(st.can_resume_scan && st.logged_in));
+  $('stopScanBtn').classList.toggle('hidden', !S.scanning);
+  $('scanBar').classList.toggle('hidden', !S.scanning);
+  if (S.scanning && sc.total) $('scanBar').firstElementChild.style.width = Math.min(100, sc.seen / sc.total * 100) + '%';
+  let info;
+  if (S.scanning) info = `Scanning: ${sc.seen} of ${sc.total || '?'} chats read, ${sc.saved} people saved.` + (sc.note ? ' ' + sc.note : '');
+  else if (sc.state === 'error') info = 'Scan stopped by an error: ' + sc.note + '. Press Resume scan.';
+  else if (sc.state === 'stopped') info = `Scan stopped. ${st.contacts} people saved so far.`;
+  else if (st.contacts) info = `${st.contacts} people saved, ${st.with_phone} with a phone number.` + (sc.state === 'done' ? ` Skipped ${sc.skipped} groups, channels and bots.` : '');
+  else info = st.logged_in ? 'Not scanned yet. Press Scan chats.' : 'Log in first.';
+  $('scanInfo').textContent = info;
+  $('scanInfo').className = sc.state === 'error' ? 'err' : 'muted';
+  if (S.scanning) loadContacts(true);
+  updateSendPanel();
+}
+$('scanBtn').onclick = async () => {
+  if (!confirm('Scan all chats now? This can take a while for a large account.')) return;
+  try { await api('/api/scan/start', {method: 'POST'}); } catch (e) { alert(e.message); }
+  refreshStatus();
+};
+$('resumeBtn').onclick = async () => { try { await api('/api/scan/start?resume=true', {method: 'POST'}); } catch (e) { alert(e.message); } refreshStatus(); };
+$('stopScanBtn').onclick = async () => { await api('/api/scan/stop', {method: 'POST'}); refreshStatus(); };
+
+/* ---------- contacts table ---------- */
+let loadTimer = null;
+async function loadContacts(quiet) {
+  const p = filterParams({page: S.page, size: S.size});
+  let d;
+  try { d = await api('/api/contacts?' + p); } catch (e) { return; }
+  S.total = d.total; S.rows = d.rows;
+  const pages = Math.max(1, Math.ceil(d.total / S.size));
+  if (S.page > pages) { S.page = pages; return loadContacts(quiet); }
+  $('rows').innerHTML = d.rows.map(r => `<tr>
+    <td><input type="checkbox" data-id="${r.id}" ${S.ticked.has(r.id) ? 'checked' : ''} aria-label="Tick ${esc(r.name)}"></td>
+    <td class="name" dir="auto">${esc(r.name) || '<span class="muted">(no name)</span>'}</td>
+    <td dir="ltr">${r.username ? '@' + esc(r.username) : ''}</td>
+    <td dir="ltr">${esc(r.phone)}</td>
+    <td>${esc(fmtDate(r.last_date))}</td><td>${r.unread || ''}</td><td>${r.sent_count || ''}</td></tr>`).join('') ||
+    `<tr><td colspan="7" class="muted">${S.loggedIn ? 'No people match. Scan your chats or change the filters.' : 'Log in, then scan your chats.'}</td></tr>`;
+  $('countInfo').textContent = `${d.total} matching`;
+  $('pageInfo').textContent = `Page ${S.page} of ${pages}`;
+  $('prev').disabled = S.page <= 1; $('next').disabled = S.page >= pages;
+  $('pageAll').checked = d.rows.length > 0 && d.rows.every(r => S.ticked.has(r.id));
+  $('exportLink').href = '/api/export.csv?' + filterParams();
+  updateSendPanel();
+}
+function reloadSoon() { S.page = 1; clearTimeout(loadTimer); loadTimer = setTimeout(loadContacts, 250); }
+['q'].forEach(id => $(id).addEventListener('input', reloadSoon));
+['onlyPhone', 'skipMessaged', 'sort'].forEach(id => $(id).addEventListener('change', reloadSoon));
+function updateOrderBtn() {
+  const labels = {last_date: ['Newest first', 'Oldest first'], name: ['Z to A', 'A to Z'], unread: ['Most unread first', 'Fewest unread first']};
+  $('orderBtn').textContent = labels[$('sort').value][S.order === 'desc' ? 0 : 1];
+}
+$('orderBtn').onclick = () => { S.order = S.order === 'desc' ? 'asc' : 'desc'; updateOrderBtn(); reloadSoon(); };
+$('sort').addEventListener('change', () => { S.order = $('sort').value === 'name' ? 'asc' : 'desc'; updateOrderBtn(); });
+$('prev').onclick = () => { S.page--; loadContacts(); };
+$('next').onclick = () => { S.page++; loadContacts(); };
+$('rows').addEventListener('change', e => {
+  const id = Number(e.target.dataset.id); if (!id) return;
+  e.target.checked ? S.ticked.add(id) : S.ticked.delete(id);
+  $('mIds').checked = true; updateSendPanel();
+});
+$('pageAll').onchange = e => {
+  S.rows.forEach(r => e.target.checked ? S.ticked.add(r.id) : S.ticked.delete(r.id));
+  document.querySelectorAll('#rows input[type=checkbox]').forEach(c => c.checked = e.target.checked);
+  if (e.target.checked) $('mIds').checked = true;
+  updateSendPanel();
+};
+
+/* ---------- compose ---------- */
+function mode() { return document.querySelector('input[name=mode]:checked').value; }
+function recipientCount() {
+  const m = mode();
+  if (m === 'ids') return S.ticked.size;
+  if (m === 'all') return S.total;
+  return Math.min(S.total, Math.max(0, Number($(m === 'first' ? 'nFirst' : 'nRandom').value) || 0));
+}
+function updateSendPanel() {
+  $('tickCount').textContent = S.ticked.size;
+  $('allCount').textContent = S.total;
+  const n = recipientCount(), len = $('text').value.length;
+  $('textInfo').textContent = `${len} / 4096`;
+  const dMin = Number($('dMin').value) || 1, dMax = Math.max(dMin, Number($('dMax').value) || dMin);
+  $('eta').textContent = n ? `About ${fmtDur(n * ((dMin + dMax) / 2 + 0.7))} to send to ${n} people.` : '';
+  $('startBtn').textContent = n ? `Send to ${n} people` : 'Send';
+  $('startBtn').disabled = !S.loggedIn || !n || !$('text').value.trim() || S.hasActive;
+}
+document.querySelectorAll('#sendPanel input, #sendPanel textarea').forEach(el => el.addEventListener('input', updateSendPanel));
+$('nFirst').addEventListener('focus', () => $('mFirst').checked = true);
+$('nRandom').addEventListener('focus', () => $('mRandom').checked = true);
+$('startBtn').onclick = async () => {
+  const n = recipientCount();
+  if (!confirm(`Send this message to ${n} people? You can pause or stop it at any time, but messages already sent cannot be taken back.`)) return;
+  $('sendErr').textContent = '';
+  const body = {text: $('text').value, mode: mode(), ids: [...S.ticked], n: Number(mode() === 'first' ? $('nFirst').value : $('nRandom').value) || 0,
+    q: $('q').value, only_phone: $('onlyPhone').checked, skip_messaged: $('skipMessaged').checked, sort: $('sort').value, order: S.order,
+    delay_min: Number($('dMin').value) || 6, delay_max: Number($('dMax').value) || 14};
+  try { await api('/api/campaigns', {method: 'POST', body}); } catch (e) { $('sendErr').textContent = e.message; return; }
+  refreshCampaigns();
+};
+
+/* ---------- campaigns ---------- */
+const doneCount = c => c.sent + c.failed + c.uncertain;
+function campHtml(c) {
+  const pct = c.total ? doneCount(c) / c.total * 100 : 0;
+  const live = c.status === 'running', paused = c.status === 'paused';
+  return `<div class="row" style="justify-content:space-between"><span><b>#${c.id}</b> <span class="badge ${c.status}">${c.status}</span></span>
+      <span class="muted">${doneCount(c)} of ${c.total}</span></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="stats"><div><b>${c.sent}</b>sent</div><div><b>${c.failed}</b>failed</div><div><b>${c.uncertain}</b>unsure</div><div><b>${c.pending}</b>waiting</div></div>
+    ${c.note ? `<div class="note">${esc(c.note)}</div>` : ''}
+    <div class="row">
+      ${live ? '<button data-act="pause">Pause</button>' : ''}
+      ${paused || (c.status === 'stopped' && c.pending) ? '<button class="primary" data-act="resume">Resume</button>' : ''}
+      ${live || paused ? '<button class="danger" data-act="stop">Stop</button>' : ''}
+      <button data-act="fails">Show problems</button>
+      <a href="/api/campaigns/${c.id}/export.csv"><button type="button">Report</button></a>
+    </div>
+    <ul class="fails ${S.openFails === c.id ? '' : 'hidden'}" id="fails"></ul>`;
+}
+async function refreshCampaigns() {
+  let d; try { d = await api('/api/campaigns'); } catch (e) { return; }
+  S.hasActive = d.active != null;
+  const list = d.campaigns;
+  $('campPanel').classList.toggle('hidden', !list.length);
+  $('histPanel').classList.toggle('hidden', list.length < 2);
+  if (list.length) {
+    const c = list[0];
+    $('campBody').innerHTML = campHtml(c); $('campBody').dataset.id = c.id;
+    if (S.openFails === c.id) loadFails(c.id);
+  }
+  $('histBody').innerHTML = list.slice(1).map(c => `<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)">
+    <span>#${c.id} <span class="badge ${c.status}">${c.status}</span> <span class="muted">${c.sent} of ${c.total} sent</span></span>
+    <a href="/api/campaigns/${c.id}/export.csv">Report</a></div>`).join('');
+  updateSendPanel();
+}
+async function loadFails(id) {
+  const rows = await api(`/api/campaigns/${id}/sends?status=failed`);
+  const unsure = await api(`/api/campaigns/${id}/sends?status=uncertain`);
+  const all = [...rows, ...unsure];
+  $('fails').innerHTML = all.length ? all.map(r => `<li dir="auto">${esc(r.name || r.username || r.phone || '(unknown)')} <span class="muted">${esc(r.error)}</span></li>`).join('') : '<li class="muted">No problems.</li>';
+}
+$('campBody').addEventListener('click', async e => {
+  const act = e.target.dataset.act; if (!act) return;
+  const id = Number($('campBody').dataset.id);
+  if (act === 'fails') { S.openFails = S.openFails === id ? null : id; refreshCampaigns(); return; }
+  if (act === 'stop' && !confirm('Stop this campaign? People still waiting will not get the message unless you resume.')) return;
+  try { await api(`/api/campaigns/${id}/${act}`, {method: 'POST'}); } catch (err) { alert(err.message); }
+  refreshCampaigns();
+});
+
+/* ---------- boot ---------- */
+async function tick() {
+  await refreshStatus(); await refreshCampaigns();
+  setTimeout(tick, S.scanning || S.hasActive ? 2000 : 6000);
+}
+updateOrderBtn(); loadContacts(); tick();
+</script>
+</body>
+</html>
